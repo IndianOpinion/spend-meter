@@ -59,4 +59,5 @@ jobs:
         run: vendor/bin/phpunit
 
       - name: Seed ships no prices
-        run: php -r '$d = json_decode(file_get_contents("data/prices.json"), true); exit($d["prices"] === [] ? 0 : 1);'
+        run: |
+          php -r '$d = json_decode(file_get_contents("data/prices.json"), true); exit($d["prices"] === [] ? 0 : 1);'
