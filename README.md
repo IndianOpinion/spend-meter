@@ -29,11 +29,32 @@ Requirements: PHP 8.1 or later, WordPress 6.4 or later, MySQL 5.7+ or MariaDB 10
 
 **Without Composer.** Download a release, unzip it to `wp-content/plugins/spend-meter/` and activate it. Activation creates the ledger table and the cron events.
 
-**With Composer** (for sites that manage plugins with Composer and `composer/installers`):
+**With Composer** (for sites that manage plugins with Composer and `composer/installers`). The package is not on Packagist yet (the listing is pending), so tell Composer where it lives first, then require it:
 
 ```sh
+composer config repositories.spend-meter '{"type": "vcs", "url": "https://github.com/IndianOpinion/spend-meter", "no-api": true}'
 composer require indianopinion/spend-meter
 ```
+
+That leaves this in your `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "name": "spend-meter",
+            "type": "vcs",
+            "url": "https://github.com/IndianOpinion/spend-meter",
+            "no-api": true
+        }
+    ],
+    "require": {
+        "indianopinion/spend-meter": "^0.1.0"
+    }
+}
+```
+
+`"no-api": true` makes Composer read the repository with git instead of the GitHub API. Without it, an anonymous install fails once the API's limit of 60 requests an hour is used up, which happens quickly on shared machines and CI runners. With it, no GitHub token is needed. The plugin has no runtime Composer dependencies, so this one entry is all it needs. When the Packagist listing is live, the plain `composer require indianopinion/spend-meter` will work and the `repositories` entry can go.
 
 The package type is `wordpress-plugin`, so the installer puts it in your plugins directory. Activate it as usual.
 

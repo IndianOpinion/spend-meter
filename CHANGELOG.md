@@ -8,6 +8,10 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ## [Unreleased]
 
+### Fixed
+
+- README: the Composer install now adds the GitHub repository as a `vcs` source with `"no-api": true`, since the package is not on Packagist yet (#6).
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
