@@ -8,6 +8,10 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ## [Unreleased]
 
+### Added
+
+- CI workflow: lint, phpcs, PHPStan and PHPUnit with the MySQL integration suite on PHP 8.1, 8.2 and 8.3, plus a check that the seed price file ships no prices, as CONTRIBUTING describes (#7).
+
 ### Fixed
 
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).

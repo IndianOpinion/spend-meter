@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.2', '8.3']
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: spend_meter_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint
+        run: find src tests examples spend-meter.php uninstall.php -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: PHPCS
+        run: vendor/bin/phpcs
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: PHPUnit (unit and MySQL integration)
+        env:
+          SPEND_METER_TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=spend_meter_test
+          SPEND_METER_TEST_MYSQL_USER: root
+          SPEND_METER_TEST_MYSQL_PASSWORD: root
+        run: vendor/bin/phpunit
+
+      - name: Seed ships no prices
+        run: |
+          php -r '$d = json_decode(file_get_contents("data/prices.json"), true); exit($d["prices"] === [] ? 0 : 1);'
