@@ -8,6 +8,10 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ## [Unreleased]
 
+### Added
+
+- CI workflow: lint, phpcs, PHPStan and PHPUnit with the MySQL integration suite on PHP 8.1, 8.2 and 8.3, plus a check that the seed price file ships no prices, as CONTRIBUTING describes (#7).
+
 ## [0.1.0] - 2026-11-14
 
 ### Added
