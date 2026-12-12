@@ -14,6 +14,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Fixed
 
+- `wp spend-meter export --format=csv` and the `--format=csv` listings now neutralise cells a spreadsheet would read as a formula: a text cell whose first character after leading spaces is `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe. Plain numbers are unchanged, and JSON output is unchanged (#18).
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).
 
 ## [0.1.0] - 2026-11-14
