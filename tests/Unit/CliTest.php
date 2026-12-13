@@ -223,6 +223,48 @@ final class CliTest extends TestCase
         $this->assertSame(array_keys(\IndianOpinion\SpendMeter\Schema::COLUMNS), array_keys($row));
     }
 
+    public function testIssue18ExportNeutralisesFormulaCells(): void
+    {
+        $this->record([
+            'purpose' => 'inside', 'caller' => 'b', 'provider' => 'acme', 'model' => '=2+5+MODEL',
+            'fallback_from' => '+2+5+FB', 'status' => 'error_unbilled', 'error_code' => '@2+5+ERR',
+        ]);
+        $this->record([
+            'purpose' => 'inside', 'caller' => 'b', 'provider' => 'acme', 'model' => ' =2+5+SPACE',
+            'fallback_from' => '-2+5+FB2', 'status' => 'error_unbilled', 'error_code' => "\t=2+5+TAB",
+        ]);
+        $this->record(['purpose' => 'inside', 'caller' => 'b', 'provider' => 'acme', 'model' => 'text-1', 'status' => 'error_unbilled', 'error_code' => "\r=1"]);
+        $this->assertSame([], $this->logs);
+        [$code, $csv] = $this->cli('export', [], ['from' => '2026-11-01', 'to' => '2026-11-30']);
+        $this->assertSame(0, $code);
+        foreach (["'=2+5+MODEL", "'+2+5+FB", "'@2+5+ERR", "' =2+5+SPACE", "'-2+5+FB2", "'\t=2+5+TAB", "\"'\r=1\""] as $cell) {
+            $this->assertStringContainsString(',' . $cell . ',', $csv, $cell);
+        }
+        foreach (["\n=", ',=', ',+', ',@', ', =', ",\t"] as $raw) {
+            $this->assertStringNotContainsString($raw, $csv, json_encode($raw) ?: '');
+        }
+    }
+
+    public function testIssue18CsvCellKeepsNumbersAndPlainText(): void
+    {
+        $this->assertSame('-5', Command::csvCell('-5'));
+        $this->assertSame('0.004', Command::csvCell('0.004'));
+        $this->assertSame('text-1', Command::csvCell('text-1'));
+        $this->assertSame('', Command::csvCell(''));
+        $this->assertSame("'-1+1", Command::csvCell('-1+1'));
+        $this->assertSame("'  @x", Command::csvCell('  @x'));
+    }
+
+    public function testIssue18CsvListingsNeutraliseFormulaCells(): void
+    {
+        $this->price('acme', '=hyperlink("x")', '2', '8');
+        [$code, $out] = $this->cli('prices', ['list'], ['format' => 'csv']);
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString(",'=hyperlink", $out);
+        [, $json] = $this->cli('prices', ['list'], ['format' => 'json']);
+        $this->assertStringContainsString('"=hyperlink', $json);
+    }
+
     public function testReportGroupsAndExcludesTests(): void
     {
         $base = ['caller' => 'b', 'provider' => 'acme', 'model' => 'text-1', 'input_tokens' => 1000];

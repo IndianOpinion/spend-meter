@@ -84,7 +84,7 @@ final class Command
             ['item' => 'ledger', 'value' => Schema::ready() ? 'ready' : 'not ready'],
             ['item' => 'record_losses', 'value' => (string) $p->counters()->losses()['count']],
         ];
-        Utils\format_items($format, $rows, ['item', 'value']);
+        $this->items($format, $rows, ['item', 'value']);
     }
 
     /**
@@ -141,7 +141,7 @@ final class Command
             $line['cost'] = Money::nanosToDecimal($row['cost']) . ' ' . $currency;
             $out[] = $line;
         }
-        Utils\format_items($format, $out, [$by, 'calls', 'input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_tokens', 'cost']);
+        $this->items($format, $out, [$by, 'calls', 'input_tokens', 'cached_input_tokens', 'output_tokens', 'reasoning_tokens', 'cost']);
     }
 
     /**
@@ -201,7 +201,7 @@ final class Command
             }
             $rows[] = ['key' => $key, 'value' => is_bool($value) ? ($value ? 'true' : 'false') : (null === $value ? 'null' : (string) $value)];
         }
-        Utils\format_items($format, $rows, ['key', 'value']);
+        $this->items($format, $rows, ['key', 'value']);
     }
 
     /**
@@ -237,7 +237,7 @@ final class Command
                 $net = $caps->network();
                 $rows[] = ['scope' => 'network', 'day' => $show($net['day']), 'month' => $show($net['month']), 'currency' => $currency];
             }
-            Utils\format_items($format, $rows, ['scope', 'day', 'month', 'currency']);
+            $this->items($format, $rows, ['scope', 'day', 'month', 'currency']);
             return;
         }
         $scope = $args[1] ?? '';
@@ -289,7 +289,7 @@ final class Command
             foreach ($kill->purposes() as $pattern) {
                 $rows[] = ['scope' => 'purpose:' . $pattern, 'state' => 'on', 'source' => in_array($pattern, $constant, true) ? 'constant' : 'option'];
             }
-            Utils\format_items($format, $rows, ['scope', 'state', 'source']);
+            $this->items($format, $rows, ['scope', 'state', 'source']);
             return;
         }
         if (!in_array($action, ['on', 'off'], true)) {
@@ -348,7 +348,7 @@ final class Command
                 if ([] === $out && !isset($assoc['stale'])) {
                     WP_CLI::warning('No prices loaded. Every model is unpriced.');
                 }
-                Utils\format_items($format, $out, ['provider', 'model', 'input', 'cached_input', 'output', 'reasoning', 'unit', 'unit_price', 'fee', 'as_of', 'source', 'origin', 'version']);
+                $this->items($format, $out, ['provider', 'model', 'input', 'cached_input', 'output', 'reasoning', 'unit', 'unit_price', 'fee', 'as_of', 'source', 'origin', 'version']);
                 return;
             case 'set':
                 $row = [
@@ -403,7 +403,7 @@ final class Command
                 $format = $this->format($assoc);
                 $since = (new \DateTimeImmutable($this->plugin->clock()->day()))->modify('-30 days')->format('Y-m-d');
                 $rows = $this->guard(fn (): array => $this->plugin->store()->unpricedModels($since));
-                Utils\format_items($format, $rows, ['provider', 'model', 'calls']);
+                $this->items($format, $rows, ['provider', 'model', 'calls']);
                 return;
         }
         $this->fail('Usage: prices list|set|unset|import|export|unpriced');
@@ -505,7 +505,7 @@ final class Command
                 'live' => (string) $row['created_at'] >= $cutoff ? 'yes' : 'expired',
             ];
         }
-        Utils\format_items($format, $out, ['reservation_id', 'created_at', 'purpose', 'caller', 'model', 'estimate', 'live']);
+        $this->items($format, $out, ['reservation_id', 'created_at', 'purpose', 'caller', 'model', 'estimate', 'live']);
     }
 
     /**
@@ -603,11 +603,49 @@ final class Command
     {
         $out = [];
         foreach ($values as $value) {
-            $value = null === $value ? '' : (string) $value;
+            $value = self::csvCell(null === $value ? '' : (string) $value);
             $out[] = 1 === preg_match('/[",\r\n]/', $value) ? '"' . str_replace('"', '""', $value) . '"' : $value;
         }
 
         return implode(',', $out);
+    }
+
+    /**
+     * Neutralise a CSV cell that a spreadsheet would read as a formula.
+     *
+     * A text cell whose first character after any leading spaces is =, +, -,
+     * @, a tab or a carriage return gets a leading apostrophe, so Excel,
+     * LibreOffice and Sheets show it as text. Plain numbers, including
+     * negative ones, are left as they are.
+     */
+    public static function csvCell(string $value): string
+    {
+        if (1 === preg_match('/^-?\d+(\.\d+)?$/', $value)) {
+            return $value;
+        }
+
+        return 1 === preg_match('/^ *[=+\-@\t\r]/', $value) ? "'" . $value : $value;
+    }
+
+    /**
+     * Print rows through WP-CLI's formatter, neutralising formula cells when
+     * the format is csv.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $fields
+     */
+    private function items(string $format, array $rows, array $fields): void
+    {
+        if ('csv' === $format) {
+            foreach ($rows as $i => $row) {
+                foreach ($row as $key => $value) {
+                    if (is_string($value)) {
+                        $rows[$i][$key] = self::csvCell($value);
+                    }
+                }
+            }
+        }
+        Utils\format_items($format, $rows, $fields);
     }
 
     /**

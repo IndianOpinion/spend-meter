@@ -106,6 +106,8 @@ Export before you uninstall: uninstall drops the ledger unless "Keep the ledger 
 wp spend-meter export --from=2026-01-01 --to=2026-12-31 --format=csv > ledger.csv
 ```
 
+In CSV output, a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (after any leading spaces) is written with a leading apostrophe, so a spreadsheet shows it as text instead of running it as a formula. Use `--format=jsonl` when you need the raw values.
+
 ## Quick start for plugin authors
 
 Your plugin never depends on spend-meter. It asks before it spends and records after, through hooks, and keeps its own cap and kill switch for when spend-meter is absent. A full example is in [`examples/caller-plugin.php`](examples/caller-plugin.php).
