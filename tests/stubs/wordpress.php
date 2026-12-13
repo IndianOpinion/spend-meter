@@ -49,6 +49,9 @@ final class WpStub
     public static ?string $redirect = null;
     /** @var list<int> */
     public static array $sites = [1];
+    /** @var array<int, array<string, mixed>> */
+    public static array $userMeta = [];
+    public static string|false $referer = false;
 
     public static function reset(): void
     {
@@ -72,6 +75,8 @@ final class WpStub
         self::$uuid = 0;
         self::$redirect = null;
         self::$sites = [1];
+        self::$userMeta = [];
+        self::$referer = false;
     }
 
     /**
@@ -427,4 +432,36 @@ function wp_safe_redirect(string $location, int $status = 302): bool
 {
     WpStub::$redirect = $location;
     return true;
+}
+
+function get_user_meta(int $userId, string $key = '', bool $single = false): mixed
+{
+    return WpStub::$userMeta[$userId][$key] ?? ($single ? '' : []);
+}
+
+function update_user_meta(int $userId, string $key, mixed $value): bool
+{
+    WpStub::$userMeta[$userId][$key] = $value;
+    return true;
+}
+
+function delete_user_meta(int $userId, string $key): bool
+{
+    unset(WpStub::$userMeta[$userId][$key]);
+    return true;
+}
+
+function delete_metadata(string $type, int $objectId, string $key, mixed $value = '', bool $all = false): bool
+{
+    if ('user' === $type && $all) {
+        foreach (array_keys(WpStub::$userMeta) as $userId) {
+            unset(WpStub::$userMeta[$userId][$key]);
+        }
+    }
+    return true;
+}
+
+function wp_get_referer(): string|false
+{
+    return WpStub::$referer;
 }

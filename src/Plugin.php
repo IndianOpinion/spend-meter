@@ -74,6 +74,7 @@ final class Plugin
         add_action('admin_post_' . SettingsPage::SAVE_ACTION, [SettingsPage::class, 'handlePost']);
         add_action('admin_post_' . SettingsPage::IMPORT_ACTION, [SettingsPage::class, 'handleImport']);
         add_action('admin_post_' . Widget::REFRESH_ACTION, [Widget::class, 'handleRefresh']);
+        add_action('admin_post_' . Notices::DISMISS_ACTION, [Notices::class, 'handleDismiss']);
         add_action('wp_dashboard_setup', [Widget::class, 'setup']);
         add_action('wp_network_dashboard_setup', [Widget::class, 'setupNetwork']);
         add_action('admin_notices', [Notices::class, 'render']);
