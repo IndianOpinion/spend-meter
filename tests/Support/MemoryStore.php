@@ -6,6 +6,7 @@ namespace IndianOpinion\SpendMeter\Tests\Support;
 
 use Closure;
 use IndianOpinion\SpendMeter\Schema;
+use IndianOpinion\SpendMeter\Store\PersonalData;
 use IndianOpinion\SpendMeter\Store\Store;
 use IndianOpinion\SpendMeter\Store\StoreException;
 
@@ -15,7 +16,7 @@ use IndianOpinion\SpendMeter\Store\StoreException;
  * Failures can be injected, and a callback can run between the reservation
  * insert and the totals read to interleave two checks for real.
  */
-final class MemoryStore implements Store
+final class MemoryStore implements Store, PersonalData
 {
     /** @var array<int, array<string, mixed>> */
     public array $rows = [];
@@ -365,6 +366,37 @@ final class MemoryStore implements Store
                 $count++;
             }
         }
+        return $count;
+    }
+
+    public function rowsForUser(int $userId, int $offset, int $limit): array
+    {
+        $this->read();
+        $out = [];
+        foreach ($this->rows as $row) {
+            if (null !== $row['user_id'] && (int) $row['user_id'] === $userId) {
+                $out[] = self::out($row);
+            }
+        }
+
+        return array_slice($out, $offset, $limit);
+    }
+
+    public function anonymiseUser(int $userId, int $limit): int
+    {
+        $this->queries++;
+        $count = 0;
+        foreach ($this->rows as $id => $row) {
+            if ($count >= $limit) {
+                break;
+            }
+            if (null !== $row['user_id'] && (int) $row['user_id'] === $userId) {
+                $this->rows[$id]['user_id'] = null;
+                $this->rows[$id]['meta'] = null;
+                $count++;
+            }
+        }
+
         return $count;
     }
 

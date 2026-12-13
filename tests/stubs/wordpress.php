@@ -49,6 +49,8 @@ final class WpStub
     public static ?string $redirect = null;
     /** @var list<int> */
     public static array $sites = [1];
+    /** @var array<string, int> */
+    public static array $usersByEmail = [];
 
     public static function reset(): void
     {
@@ -72,6 +74,7 @@ final class WpStub
         self::$uuid = 0;
         self::$redirect = null;
         self::$sites = [1];
+        self::$usersByEmail = [];
     }
 
     /**
@@ -427,4 +430,14 @@ function wp_safe_redirect(string $location, int $status = 302): bool
 {
     WpStub::$redirect = $location;
     return true;
+}
+
+function get_user_by(string $field, int|string $value): object|false
+{
+    if ('email' !== $field || !isset(WpStub::$usersByEmail[(string) $value])) {
+        return false;
+    }
+    $user = new stdClass();
+    $user->ID = WpStub::$usersByEmail[(string) $value];
+    return $user;
 }

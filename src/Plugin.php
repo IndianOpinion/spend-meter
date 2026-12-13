@@ -69,6 +69,8 @@ final class Plugin
         add_action(Cron::DAILY, [Cron::class, 'daily']);
 
         add_action('admin_init', [self::class, 'adminInit']);
+        add_filter('wp_privacy_personal_data_exporters', [Privacy::class, 'registerExporter']);
+        add_filter('wp_privacy_personal_data_erasers', [Privacy::class, 'registerEraser']);
         add_action('admin_menu', [SettingsPage::class, 'menu']);
         add_action('network_admin_menu', [SettingsPage::class, 'networkMenu']);
         add_action('admin_post_' . SettingsPage::SAVE_ACTION, [SettingsPage::class, 'handlePost']);
