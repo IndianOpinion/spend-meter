@@ -83,7 +83,7 @@ Activation hooks do not run for must-use plugins, so the table is created on the
 
 ## Quick start for operators
 
-1. Activate the plugin. A notice says "no prices loaded": the plugin ships the price file format and no prices.
+1. Activate the plugin. A notice says "no prices loaded": the plugin ships the price file format and no prices. Each administrator can dismiss it; it comes back if prices are loaded and later removed.
 2. Set a daily cap for the site. Do this on day one:
    ```sh
    wp spend-meter caps set site --day=<amount> --month=<amount>

@@ -41,6 +41,9 @@ final class Uninstaller
             delete_site_transient(Decision::networkCacheKey($clock->day(), $blogId));
         }
         delete_site_transient('spend_meter_summary_network');
+        if (function_exists('delete_metadata')) {
+            delete_metadata('user', 0, Admin\Notices::USER_META, '', true);
+        }
         if (!$keep) {
             try {
                 $plugin->store()->drop();
