@@ -14,6 +14,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Fixed
 
+- Multisite: deleting a site (`wp_uninitialize_site`) now removes that site's entry from the network-wide `spend_meter_caps` option, its widget summary and network-cache site transients, and the network summary. Its ledger rows stay, as the ledger is the network's audit record (#19).
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).
 
 ## [0.1.0] - 2026-11-14
