@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\SpendMeter\Cli;
 
+use IndianOpinion\SpendMeter\Admin\Access;
 use IndianOpinion\SpendMeter\Cron;
 use IndianOpinion\SpendMeter\KillSwitch;
 use IndianOpinion\SpendMeter\Money;
@@ -34,6 +35,13 @@ final class Command
 {
     public const FORMATS = ['table', 'json', 'csv'];
 
+    /** Reads: the ledger, caps, kill switches and prices. */
+    private const READ = 'read';
+    /** Changes to this site's caps. */
+    private const SITE = 'site';
+    /** Changes to network-wide state: kill switches, prices, network caps, the ledger. */
+    private const GLOBAL = 'global';
+
     private Plugin $plugin;
 
     public function __construct(?Plugin $plugin = null)
@@ -58,6 +66,7 @@ final class Command
      */
     public function status(array $args, array $assoc): void
     {
+        $this->authorize(self::READ);
         $format = $this->format($assoc);
         $p = $this->plugin;
         $blogId = (int) get_current_blog_id();
@@ -118,6 +127,7 @@ final class Command
      */
     public function report(array $args, array $assoc): void
     {
+        $this->authorize(self::READ);
         $format = $this->format($assoc);
         [$from, $to] = $this->range($assoc);
         $by = (string) ($assoc['by'] ?? 'purpose');
@@ -178,6 +188,7 @@ final class Command
      */
     public function check(array $args, array $assoc): void
     {
+        $this->authorize(self::READ);
         $format = $this->format($assoc);
         $intent = [
             'purpose' => $assoc['purpose'] ?? null,
@@ -220,6 +231,7 @@ final class Command
      */
     public function caps(array $args, array $assoc): void
     {
+        $this->authorize('list' === ($args[0] ?? 'list') ? self::READ : ('network' === ($args[1] ?? '') ? self::GLOBAL : self::SITE));
         $action = $args[0] ?? 'list';
         $blogId = (int) get_current_blog_id();
         $caps = $this->plugin->caps();
@@ -280,6 +292,7 @@ final class Command
      */
     public function kill(array $args, array $assoc): void
     {
+        $this->authorize('status' === ($args[0] ?? 'status') ? self::READ : self::GLOBAL);
         $action = $args[0] ?? 'status';
         $kill = $this->plugin->kill();
         if ('status' === $action) {
@@ -324,6 +337,7 @@ final class Command
      */
     public function prices(array $args, array $assoc): void
     {
+        $this->authorize(in_array($args[0] ?? 'list', ['list', 'export', 'unpriced'], true) ? self::READ : self::GLOBAL);
         $action = $args[0] ?? 'list';
         $prices = $this->plugin->prices();
         $settings = $this->plugin->settings()->all();
@@ -428,6 +442,7 @@ final class Command
      */
     public function reprice(array $args, array $assoc): void
     {
+        $this->authorize(self::GLOBAL);
         [$from, $to] = $this->range($assoc);
         $count = $this->guard(fn (): int => self::repriceRows($this->plugin, $from, $to, isset($assoc['dry-run'])));
         WP_CLI::success(sprintf('%d rows %s.', $count, isset($assoc['dry-run']) ? 'would be repriced' : 'repriced'));
@@ -481,6 +496,7 @@ final class Command
      */
     public function reservations(array $args, array $assoc): void
     {
+        $this->authorize('expire' === ($args[0] ?? 'list') ? self::GLOBAL : self::READ);
         $action = $args[0] ?? 'list';
         if ('expire' === $action) {
             $count = $this->guard(fn (): int => $this->plugin->ledger()->expire());
@@ -530,6 +546,7 @@ final class Command
      */
     public function export(array $args, array $assoc): void
     {
+        $this->authorize(self::READ);
         if (!isset($assoc['from'], $assoc['to'])) {
             $this->fail('--from and --to are required.');
         }
@@ -572,6 +589,7 @@ final class Command
      */
     public function prune(array $args, array $assoc): void
     {
+        $this->authorize(self::GLOBAL);
         $months = (string) ($assoc['older-than'] ?? '');
         if (1 !== preg_match('/^[1-9]\d{0,3}$/', $months)) {
             $this->fail('--older-than must be a whole number of months, 1 or more.');
@@ -585,6 +603,33 @@ final class Command
         }
         $removed = $this->guard(fn (): int => Cron::prune($this->plugin, (int) $months));
         WP_CLI::success(sprintf('%d rows removed.', $removed));
+    }
+
+    /**
+     * WP-CLI run without --user (user 0) is trusted like the shell it runs
+     * in. With --user, the named user needs the same capability the admin
+     * screens ask for: the configured capability for reads and this site's
+     * caps, and on multisite the network capability for network-wide
+     * changes (kill switches, prices, network caps, reprice, prune and
+     * reservation expiry), as on the Network Settings screen.
+     */
+    private function authorize(string $level): void
+    {
+        $user = (int) get_current_user_id();
+        if ($user <= 0) {
+            return;
+        }
+        $network = self::GLOBAL === $level && is_multisite();
+        $allowed = self::READ === $level
+            ? Access::allowed() || Access::allowed(true)
+            : Access::allowed($network);
+        if (!$allowed) {
+            $this->fail(sprintf(
+                'User %d lacks the "%s" capability this command needs. Nothing was changed. Run it without --user, or as a user who has it.',
+                $user,
+                Access::capability($network)
+            ));
+        }
     }
 
     /**
