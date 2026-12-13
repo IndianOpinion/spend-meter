@@ -14,6 +14,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Fixed
 
+- Uninstall now removes the logger's throttle transients (`spend_meter_log_*`) and the settings screen's flash transients (`spend_meter_flash_*`), which it left behind before, by name prefix in each site's options table and, on multisite, in sitemeta. With a persistent object cache these transients are not in the database and expire on their own within ten minutes (#13).
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).
 
 ## [0.1.0] - 2026-11-14
