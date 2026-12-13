@@ -14,6 +14,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Fixed
 
+- The `admin_init` self-heal (ledger table install or upgrade, and putting back the cron events) now runs only for a user with the configured capability, the network capability or `activate_plugins`. Before, any admin-ajax or admin-post request, including an anonymous one, and any logged-in role ran it. Activation and WP-CLI install the table as before (#17).
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).
 
 ## [0.1.0] - 2026-11-14
