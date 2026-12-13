@@ -27,7 +27,17 @@ Measured result: once the refusal for a retired purpose moved in front of the re
 
 Requirements: PHP 8.1 or later, WordPress 6.4 or later, MySQL 5.7+ or MariaDB 10.4+. No Composer at runtime and no outbound HTTP.
 
-**Without Composer.** Download a release, unzip it to `wp-content/plugins/spend-meter/` and activate it. Activation creates the ledger table and the cron events.
+**Without Composer.** Releases do not carry a packaged plugin zip yet, so use the source archive of a release. It holds everything the plugin needs to run (no `vendor/`, no build step); the tests and CI files are left out of it.
+
+1. Open the [latest release](https://github.com/IndianOpinion/spend-meter/releases/latest) and download **Source code (zip)**, for example `spend-meter-0.1.0.zip`.
+2. Unzip it. The folder inside is named after the version, for example `spend-meter-0.1.0`. Rename it to `spend-meter` and move it to `wp-content/plugins/spend-meter/`:
+   ```sh
+   unzip spend-meter-0.1.0.zip
+   mv spend-meter-0.1.0 wp-content/plugins/spend-meter
+   ```
+3. Activate it under Plugins, or with `wp plugin activate spend-meter`. Activation creates the ledger table and the cron events.
+
+Uploading the source zip through Plugins, Add New, Upload Plugin also works, but WordPress then installs it in a folder named after the version (`spend-meter-0.1.0`), so the next upload lands beside it instead of replacing it. Renaming the folder as above avoids that.
 
 **With Composer.** The package is not on Packagist yet (the listing is pending), so tell Composer where it lives first. The package type is `wordpress-plugin`, and Composer puts such a package in `vendor/`, where WordPress never loads it, unless the project uses [`composer/installers`](https://github.com/composer/installers). This package does not pull that in, so the project has to. Run these where your `composer.json` is (run `composer init` first if there is none):
 
