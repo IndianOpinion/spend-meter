@@ -14,6 +14,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Fixed
 
+- WP-CLI: with an explicit `--user`, every `wp spend-meter` subcommand now checks that user's capability, as the admin screens do: the configured capability to read and to change this site's caps, and on multisite the network capability for kill switches, prices, network caps, `reprice`, `prune` and `reservations expire`. Before, `--user=subscriber` could change caps, kill switches and prices. Without `--user` nothing changes (#15).
 - README: the Composer install now works while the Packagist listing is pending. It adds the GitHub repository as a `vcs` source with `"no-api": true`, so no GitHub token is needed, and gives the steps that put the plugin in the site's plugins folder rather than `vendor/`: allowing and requiring `composer/installers`, and `installer-paths` when `composer.json` is not in the WordPress root (#6).
 
 ## [0.1.0] - 2026-11-14

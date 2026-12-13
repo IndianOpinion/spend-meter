@@ -205,6 +205,8 @@ Constants: `SPEND_METER_KILL`, `SPEND_METER_KILL_PURPOSES`, `SPEND_METER_DISABLE
 
 Amounts are decimal strings in the ledger currency. Every command exits 0 on success and 1 on error. Listing commands take `--format=table|json|csv`; `--url` works as usual on multisite.
 
+Run without `--user`, WP-CLI is trusted like the shell it runs in. With `--user=<user>`, that user needs the capability the admin screens ask for: the configured capability (`manage_options` by default) to read and to change this site's caps, and on multisite `manage_network_options` to change kill switches, prices, network caps, or to run `reprice`, `prune` and `reservations expire`. Without it the command exits 1 and changes nothing.
+
 | Command | Does |
 |---|---|
 | `wp spend-meter status` | Kill switches, today and month against caps, live reservations, unpriced and unreserved rows today, last account error, timezone, oldest price date |

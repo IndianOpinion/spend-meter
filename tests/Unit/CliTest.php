@@ -238,6 +238,85 @@ final class CliTest extends TestCase
         $this->assertCount(2, json_decode($out, true));
     }
 
+    public function testIssue15NamedUserWithoutCapabilityIsRefused(): void
+    {
+        $this->record(['purpose' => 'summary', 'caller' => 'b', 'provider' => 'acme', 'model' => 'text-1']);
+        $capsBefore = $this->plugin->caps()->all();
+        $killBefore = $this->plugin->kill()->globalOn();
+        $pricesBefore = $this->plugin->prices()->export(true);
+        $rowsBefore = $this->store->all();
+        WpStub::$userId = 5;
+        WpStub::$caps = ['read' => true];
+        $refused = [
+            ['caps', ['set', 'site'], ['day' => '5']],
+            ['caps', ['unset', 'site'], []],
+            ['caps', ['set', 'purpose', 'summary'], ['day' => '1']],
+            ['caps', ['list'], []],
+            ['kill', ['on'], []],
+            ['kill', ['off'], ['purpose' => 'x']],
+            ['kill', ['status'], []],
+            ['prices', ['set', 'acme', 'x'], ['in' => '1', 'out' => '1', 'as-of' => '2026-11-01', 'source' => 'https://provider.example/pricing']],
+            ['prices', ['unset', 'acme', 'text-1'], []],
+            ['prices', ['import', dirname(__DIR__) . '/fixtures/import-good.json'], []],
+            ['prices', ['list'], []],
+            ['reprice', [], []],
+            ['prune', [], ['older-than' => '1']],
+            ['reservations', ['expire'], []],
+            ['reservations', ['list'], []],
+            ['status', [], []],
+            ['report', [], []],
+            ['export', [], ['from' => '2026-11-01', 'to' => '2026-11-30']],
+        ];
+        foreach ($refused as [$method, $args, $assoc]) {
+            [$code, $out] = $this->cli($method, $args, $assoc);
+            $this->assertSame(1, $code, $method . ' ' . implode(' ', $args));
+            $this->assertStringContainsString('lacks the "manage_options" capability', $out);
+        }
+        $this->refresh();
+        $this->assertSame($capsBefore, $this->plugin->caps()->all());
+        $this->assertSame($killBefore, $this->plugin->kill()->globalOn());
+        $this->assertSame($pricesBefore, $this->plugin->prices()->export(true));
+        $this->assertSame($rowsBefore, $this->store->all());
+    }
+
+    public function testIssue15NoUserIsTrustedLikeTheShell(): void
+    {
+        WpStub::$userId = 0;
+        WpStub::$caps = [];
+        [$code] = $this->cli('caps', ['set', 'site'], ['day' => '5']);
+        $this->assertSame(0, $code);
+        [$code] = $this->cli('kill', ['on'], []);
+        $this->assertSame(0, $code);
+        $this->assertTrue($this->plugin->kill()->globalOn());
+    }
+
+    public function testIssue15NamedUserWithCapabilityStillWorks(): void
+    {
+        WpStub::$userId = 2;
+        WpStub::$caps = ['manage_options' => true];
+        [$code] = $this->cli('caps', ['set', 'site'], ['day' => '5']);
+        $this->assertSame(0, $code);
+        [$code] = $this->cli('kill', ['on'], []);
+        $this->assertSame(0, $code);
+    }
+
+    public function testIssue15MultisiteNetworkChangesNeedTheNetworkCapability(): void
+    {
+        WpStub::$multisite = true;
+        WpStub::$sites = [1, 2];
+        $this->refresh();
+        WpStub::$userId = 2;
+        WpStub::$caps = ['manage_options' => true];
+        [$code] = $this->cli('caps', ['set', 'site'], ['day' => '5']);
+        $this->assertSame(0, $code);
+        [$code, $out] = $this->cli('kill', ['on'], []);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('manage_network_options', $out);
+        [$code] = $this->cli('caps', ['set', 'network'], ['day' => '5']);
+        $this->assertSame(1, $code);
+        $this->assertFalse($this->plugin->kill()->globalOn());
+    }
+
     public function testCommandIsRegistered(): void
     {
         $this->assertContains('spend-meter', WP_CLI::$commands);
