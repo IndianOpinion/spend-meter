@@ -28,6 +28,7 @@ stub layer (`tests/stubs/`) and an in-memory ledger.
 | `Settings`, `Options` | Settings with defaults and validation; option storage. |
 | `Schema` | Table definition, install, column verification, readiness. |
 | `Store\Store`, `Store\WpdbStore` | The ledger storage contract and its `$wpdb` implementation. |
+| `Store\PersonalData`, `Privacy` | Optional store capability and the WordPress personal data exporter and eraser. |
 | `Cron` | Hourly expiry, daily retention in batches of 1,000. |
 | `Admin\SettingsPage`, `Admin\Widget`, `Admin\Notices`, `Admin\Access` | Screens, widget, notices, capability and nonce checks. |
 | `Cli\Command` | `wp spend-meter`. |
@@ -232,6 +233,12 @@ plugin file, so the functions exist only while the plugin is active.
   also how must-use installs create the table.
 - **Logging.** `error_log` lines start with `spend-meter:` and are limited
   to one per kind per ten minutes, tracked per request and in a transient.
+- **Personal data.** A row's `user_id` and `meta` are the only fields that
+  can point at a person. The eraser clears both and keeps the row, because
+  the amounts are the site's cost record and caps and reports depend on
+  them; `spend_meter_privacy_erase` lets a site keep the link and report
+  the rows as retained. The store capability is a separate interface so a
+  custom `Store` keeps working.
 - **No `@`, no `eval`, no shell, no outbound HTTP.** All SQL goes through
   `$wpdb->prepare()`; table and column names are constants.
 

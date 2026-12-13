@@ -10,6 +10,7 @@ The contract version `SPEND_METER_API` increases by one on every breaking change
 
 ### Added
 
+- Personal data exporter and eraser (Tools, Export / Erase Personal Data) for ledger rows recorded while the user was logged in. Export lists the user's rows. Erase clears `user_id` and `meta` on them and keeps the amounts, tokens, model and purpose as the cost record. A site that must keep the link returns false from the new `spend_meter_privacy_erase` filter, and the eraser then reports the rows as retained. Stores opt in through the new `Store\PersonalData` interface, which `WpdbStore` implements; a custom store without it is reported as having nothing to export (#16).
 - CI workflow: lint, phpcs, PHPStan and PHPUnit with the MySQL integration suite on PHP 8.1, 8.2 and 8.3, plus a check that the seed price file ships no prices, as CONTRIBUTING describes (#7).
 
 ### Fixed

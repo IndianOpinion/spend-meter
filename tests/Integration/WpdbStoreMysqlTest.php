@@ -112,6 +112,23 @@ final class WpdbStoreMysqlTest extends TestCase
         $this->assertFalse($this->wpdbStore->hasRows());
     }
 
+    public function testIssue16RowsForUserAndAnonymiseOnRealSql(): void
+    {
+        \WpStub::$userId = 5;
+        spend_meter_record(['purpose' => 'mine', 'caller' => 'b', 'provider' => 'acme', 'model' => 'text-1', 'status' => 'ok', 'meta' => ['job' => 'x']]);
+        spend_meter_record(['purpose' => 'mine', 'caller' => 'b', 'provider' => 'acme', 'model' => 'text-1', 'status' => 'ok']);
+        \WpStub::$userId = 6;
+        spend_meter_record(['purpose' => 'theirs', 'caller' => 'b', 'provider' => 'acme', 'model' => 'text-1', 'status' => 'ok', 'meta' => ['job' => 'y']]);
+        $this->assertCount(2, $this->wpdbStore->rowsForUser(5, 0, 10));
+        $this->assertCount(1, $this->wpdbStore->rowsForUser(5, 1, 10));
+        $this->assertSame(1, $this->wpdbStore->anonymiseUser(5, 1));
+        $this->assertSame(1, $this->wpdbStore->anonymiseUser(5, 10));
+        $this->assertSame([], $this->wpdbStore->rowsForUser(5, 0, 10));
+        $theirs = $this->wpdbStore->rowsForUser(6, 0, 10);
+        $this->assertCount(1, $theirs);
+        $this->assertNotNull($theirs[0]['meta']);
+    }
+
     public function testPrefixPatternEscapesUnderscore(): void
     {
         $this->plugin->caps()->set('purpose', 1, 'a_b*', self::n('1'), null);

@@ -12,7 +12,7 @@ use IndianOpinion\SpendMeter\Schema;
  *
  * SQL is kept to what MySQL 5.7+ and MariaDB 10.4+ both accept.
  */
-final class WpdbStore implements Store
+final class WpdbStore implements Store, PersonalData
 {
     private const AMOUNT = "(CASE WHEN status = 'reserved' THEN (CASE WHEN created_at >= %s THEN estimate ELSE 0 END)"
         . " WHEN status IN ('ok','error_billed','error_unbilled') THEN cost ELSE 0 END)";
@@ -269,6 +269,30 @@ final class WpdbStore implements Store
             $afterId,
             $limit
         ));
+    }
+
+    public function rowsForUser(int $userId, int $offset, int $limit): array
+    {
+        return $this->rows($this->prepare(
+            "SELECT * FROM {$this->table} WHERE user_id = %d ORDER BY id LIMIT %d OFFSET %d",
+            $userId,
+            $limit,
+            $offset
+        ));
+    }
+
+    public function anonymiseUser(int $userId, int $limit): int
+    {
+        $result = $this->db->query($this->prepare(
+            "UPDATE {$this->table} SET user_id = NULL, meta = NULL WHERE user_id = %d ORDER BY id LIMIT %d",
+            $userId,
+            $limit
+        ));
+        if (false === $result) {
+            throw new StoreException('anonymise failed: ' . $this->lastError());
+        }
+
+        return (int) $result;
     }
 
     public function unpricedRows(string $from, string $to, int $afterId, int $limit): array
