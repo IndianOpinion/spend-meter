@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndianOpinion\SpendMeter;
 
+use IndianOpinion\SpendMeter\Admin\Access;
 use IndianOpinion\SpendMeter\Admin\Notices;
 use IndianOpinion\SpendMeter\Admin\SettingsPage;
 use IndianOpinion\SpendMeter\Admin\Widget;
@@ -114,8 +115,19 @@ final class Plugin
         Cron::schedule();
     }
 
+    /**
+     * Self-heal on admin_init: install or upgrade the ledger table and put
+     * back the cron events. admin_init also fires for anonymous admin-ajax
+     * and admin-post requests and for every logged-in role, so only a user
+     * who can manage spend-meter (the configured capability, the network
+     * capability, or activate_plugins) triggers it. Activation and WP-CLI
+     * install the table as before.
+     */
     public static function adminInit(): void
     {
+        if (!self::mayHeal()) {
+            return;
+        }
         try {
             $plugin = self::instance();
             Schema::maybeInstall($plugin->store(), $plugin->clock());
@@ -123,6 +135,11 @@ final class Plugin
         } catch (Throwable $e) {
             Logger::error('schema', 'install on admin_init failed: ' . $e->getMessage());
         }
+    }
+
+    private static function mayHeal(): bool
+    {
+        return Access::allowed() || Access::allowed(true) || current_user_can('activate_plugins');
     }
 
     public function store(): Store
