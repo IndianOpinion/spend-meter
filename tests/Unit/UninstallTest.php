@@ -7,6 +7,8 @@ namespace IndianOpinion\SpendMeter\Tests\Unit;
 use IndianOpinion\SpendMeter\Cron;
 use IndianOpinion\SpendMeter\Options;
 use IndianOpinion\SpendMeter\Plugin;
+use IndianOpinion\SpendMeter\Logger;
+use IndianOpinion\SpendMeter\Tests\Support\TransientWpdb;
 use IndianOpinion\SpendMeter\Tests\TestCase;
 use IndianOpinion\SpendMeter\Uninstaller;
 use WpStub;
@@ -64,5 +66,56 @@ final class UninstallTest extends TestCase
         Uninstaller::run($this->plugin);
         $this->assertSame([], WpStub::$siteOptions);
         $this->assertFalse(get_site_transient('spend_meter_summary_2'));
+    }
+
+    public function testIssue13UninstallRemovesLoggerAndFlashTransients(): void
+    {
+        global $wpdb;
+        $wpdb = new TransientWpdb();
+        try {
+            Logger::setSink(static function (string $line): void {
+            });
+            Logger::error('caps_corrupt', 'x');
+            set_transient('spend_meter_flash_7', ['ok' => true], 300);
+            set_site_transient('spend_meter_network_2026-11-13_1', ['day' => 1, 'month' => 1], 60);
+            set_transient('other_plugin_flag', 1, 60);
+            $this->assertNotFalse(get_transient('spend_meter_log_' . substr(md5('caps_corrupt'), 0, 12)));
+            Uninstaller::run($this->plugin);
+            $left = array_filter(array_keys(WpStub::$transients), static fn (string $k): bool => str_contains($k, 'spend_meter'));
+            $this->assertSame([], array_values($left));
+            $this->assertSame(1, get_transient('other_plugin_flag'));
+            $this->assertCount(1, $wpdb->queries);
+            $this->assertStringContainsString('DELETE FROM `wp_options`', $wpdb->queries[0]);
+            $this->assertStringContainsString('_transient\\\\_timeout\\\\_spend\\\\_meter\\\\_%', $wpdb->queries[0]);
+        } finally {
+            $wpdb = null;
+        }
+    }
+
+    public function testIssue13MultisiteSweepCoversEverySiteAndSitemeta(): void
+    {
+        global $wpdb;
+        $wpdb = new TransientWpdb();
+        try {
+            WpStub::$multisite = true;
+            WpStub::$sites = [1, 3];
+            $this->refresh();
+            Uninstaller::run($this->plugin);
+            $this->assertCount(3, $wpdb->queries);
+            $this->assertStringContainsString('`wp_options`', $wpdb->queries[0]);
+            $this->assertStringContainsString('`wp_3_options`', $wpdb->queries[1]);
+            $this->assertStringContainsString('DELETE FROM `wp_sitemeta` WHERE meta_key LIKE', $wpdb->queries[2]);
+        } finally {
+            $wpdb = null;
+        }
+    }
+
+    public function testIssue13SweepIsSkippedWithoutWpdb(): void
+    {
+        global $wpdb;
+        $wpdb = null;
+        set_transient('spend_meter_flash_7', ['ok' => true], 300);
+        Uninstaller::run($this->plugin);
+        $this->assertTrue($this->store->dropped);
     }
 }
