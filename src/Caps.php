@@ -122,6 +122,20 @@ final class Caps
     }
 
     /**
+     * Remove every cap of a blog: its site caps and its purpose caps. Used
+     * when a site is deleted on multisite.
+     */
+    public function forgetSite(int $blogId): void
+    {
+        $all = $this->all();
+        if (!isset($all['sites'][$blogId])) {
+            return;
+        }
+        unset($all['sites'][$blogId]);
+        $this->save($all);
+    }
+
+    /**
      * Replace every purpose cap of a blog (settings screen).
      *
      * @param array<string, Limit> $purposes

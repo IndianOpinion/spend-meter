@@ -69,6 +69,7 @@ final class Plugin
         add_action(Cron::DAILY, [Cron::class, 'daily']);
 
         add_action('admin_init', [self::class, 'adminInit']);
+        add_action('wp_uninitialize_site', [self::class, 'forgetSite'], 10, 1);
         add_action('admin_menu', [SettingsPage::class, 'menu']);
         add_action('network_admin_menu', [SettingsPage::class, 'networkMenu']);
         add_action('admin_post_' . SettingsPage::SAVE_ACTION, [SettingsPage::class, 'handlePost']);
@@ -122,6 +123,33 @@ final class Plugin
             Cron::schedule();
         } catch (Throwable $e) {
             Logger::error('schema', 'install on admin_init failed: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * A site was deleted on multisite: drop its caps entry from the
+     * network-wide caps option and its cached figures. Ledger rows stay, as
+     * the ledger is the network's audit record (export, retention and
+     * prune handle them).
+     *
+     * @param mixed $site WP_Site, or a blog id.
+     */
+    public static function forgetSite(mixed $site = null): void
+    {
+        $blogId = is_object($site) && isset($site->blog_id) ? (int) $site->blog_id : (is_int($site) ? $site : 0);
+        if ($blogId <= 0) {
+            return;
+        }
+        try {
+            $plugin = self::instance();
+            $plugin->caps()->forgetSite($blogId);
+            $plugin->widget()->clear($blogId);
+            $plugin->widget()->clear(null);
+            $key = Decision::networkCacheKey($plugin->clock()->day(), $blogId);
+            wp_cache_delete($key, 'spend_meter');
+            delete_site_transient($key);
+        } catch (Throwable $e) {
+            Logger::error('site_cleanup', 'cleanup for deleted site ' . $blogId . ' failed: ' . $e->getMessage());
         }
     }
 
